@@ -85,8 +85,6 @@ export default function TransactionModal({ open, onClose, editData, defaultType 
     ? (txType === "expense" ? "编辑支出" : "编辑收入")
     : (txType === "expense" ? "添加支出" : "添加收入");
 
-  const amountColor = txType === "income" ? "#52c41a" : undefined;
-
   return (
     <Modal
       title={title}
