@@ -1,20 +1,23 @@
 import { useEffect, useState } from "react";
 import { Select } from "antd";
 import { getAllCategories } from "@/db/categories";
-import type { CategoryWithChildren } from "@/types";
+import { getAllIncomeCategories } from "@/db/incomeCategories";
+import type { CategoryWithChildren, TransactionType } from "@/types";
 
 interface Props {
   value?: number;
   onChange?: (categoryId: number) => void;
+  type?: TransactionType;
 }
 
-export default function CategoryPicker({ value, onChange }: Props) {
+export default function CategoryPicker({ value, onChange, type = "expense" }: Props) {
   const [categories, setCategories] = useState<CategoryWithChildren[]>([]);
   const [parentId, setParentId] = useState<number | null>(null);
 
   useEffect(() => {
-    getAllCategories().then(setCategories);
-  }, []);
+    const loader = type === "income" ? getAllIncomeCategories : getAllCategories;
+    loader().then(setCategories);
+  }, [type]);
 
   // Derive parent ID from the current value when categories or value changes
   useEffect(() => {
@@ -51,7 +54,7 @@ export default function CategoryPicker({ value, onChange }: Props) {
   return (
     <div style={{ display: "flex", gap: 8 }}>
       <Select
-        placeholder="选择分类"
+        placeholder={type === "income" ? "选择收入分类" : "选择分类"}
         value={parentId}
         onChange={handleParentChange}
         style={{ flex: 1 }}
