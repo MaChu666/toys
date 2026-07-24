@@ -67,3 +67,56 @@ export interface MonthlyStats {
   dailyTotals: DailyStats[];
   vsLastMonth: number;
 }
+
+// Transaction type for income/expense toggle
+export type TransactionType = 'expense' | 'income';
+
+// Income record
+export interface Income {
+  id: number;
+  amount: number;
+  category_id: number;
+  note: string;
+  date: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// Income with joined category info
+export interface IncomeWithCategory extends Income {
+  category_name: string;
+  category_icon: string;
+  parent_category_name: string;
+}
+
+// Input for adding an income record
+export interface AddIncomeInput {
+  amount: number;
+  category_id: number;
+  note?: string;
+  date: string;
+}
+
+// Monthly income statistics (same shape as MonthlyStats)
+export interface MonthlyIncomeStats {
+  total: number;
+  count: number;
+  categories: CategoryStats[];
+  dailyTotals: DailyStats[];
+  vsLastMonth: number;
+}
+
+// Unified transaction type for mixed bill list
+export interface TransactionItem {
+  id: number;
+  type: TransactionType;
+  amount: number;
+  category_id: number;
+  category_name: string;
+  category_icon: string;
+  parent_category_name: string;
+  note: string;
+  date: string;
+  created_at: string;
+  updated_at: string;
+}
