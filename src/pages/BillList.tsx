@@ -7,7 +7,7 @@ import { useAppStore } from "@/stores/appStore";
 import { getExpensesByDateRange, deleteExpense } from "@/db/expenses";
 import { getAllCategories } from "@/db/categories";
 import { getMonthRange, formatMoney, formatDate } from "@/lib/format";
-import AddExpenseModal from "@/components/AddExpenseModal";
+import TransactionModal from "@/components/TransactionModal";
 import type { ExpenseWithCategory, CategoryWithChildren } from "@/types";
 
 export default function BillList() {
@@ -173,10 +173,11 @@ export default function BillList() {
         )}
       </Spin>
 
-      <AddExpenseModal
+      <TransactionModal
         open={modalOpen}
         onClose={handleModalClose}
         editData={editData}
+        defaultType="expense"
       />
     </Space>
   );

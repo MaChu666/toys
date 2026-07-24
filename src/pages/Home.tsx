@@ -8,7 +8,7 @@ import { getMonthlyStats } from "@/db/expenses";
 import { formatMoney } from "@/lib/format";
 import { MONTH_NAMES } from "@/lib/constants";
 import { CategoryPieChart, TrendLineChart } from "@/components/ExpenseCharts";
-import AddExpenseModal from "@/components/AddExpenseModal";
+import TransactionModal from "@/components/TransactionModal";
 import type { MonthlyStats } from "@/types";
 
 function getDaysElapsed(year: number, month: number): number {
@@ -146,9 +146,10 @@ export default function Home() {
         ) : null}
       </Spin>
 
-      <AddExpenseModal
+      <TransactionModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
+        defaultType="expense"
       />
     </Space>
   );

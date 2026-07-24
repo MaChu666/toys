@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Modal, Form, InputNumber, DatePicker, Input, message } from "antd";
+import { Modal, Form, InputNumber, DatePicker, Input, Segmented, message } from "antd";
 import dayjs from "dayjs";
 import CategoryPicker from "./CategoryPicker";
 import { addExpense, updateExpense } from "@/db/expenses";
+import { addIncome, updateIncome } from "@/db/incomes";
 import { useAppStore } from "@/stores/appStore";
 import { today } from "@/lib/format";
-import type { AddExpenseInput } from "@/types";
+import type { TransactionType, AddExpenseInput, AddIncomeInput } from "@/types";
 
 interface Props {
   open: boolean;
@@ -17,15 +18,18 @@ interface Props {
     note: string;
     date: string;
   };
+  defaultType?: TransactionType;
 }
 
-export default function AddExpenseModal({ open, onClose, editData }: Props) {
+export default function TransactionModal({ open, onClose, editData, defaultType = "expense" }: Props) {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
+  const [txType, setTxType] = useState<TransactionType>(defaultType);
   const triggerRefresh = useAppStore((s) => s.triggerRefresh);
 
   useEffect(() => {
     if (open) {
+      setTxType(defaultType);
       if (editData) {
         form.setFieldsValue({
           amount: editData.amount,
@@ -37,29 +41,37 @@ export default function AddExpenseModal({ open, onClose, editData }: Props) {
         form.resetFields();
       }
     }
-  }, [open, editData, form]);
+  }, [open, editData, form, defaultType]);
 
   const handleOk = async () => {
     try {
       const values = await form.validateFields();
       setLoading(true);
-      const input: AddExpenseInput = {
+      const common = {
         amount: values.amount,
         category_id: values.category_id,
         date: values.date.format("YYYY-MM-DD"),
         note: values.note ?? "",
       };
-      if (editData) {
-        await updateExpense(editData.id, input);
-        message.success("修改成功");
+
+      if (txType === "expense") {
+        if (editData) {
+          await updateExpense(editData.id, common as AddExpenseInput);
+        } else {
+          await addExpense(common as AddExpenseInput);
+        }
       } else {
-        await addExpense(input);
-        message.success("添加成功");
+        if (editData) {
+          await updateIncome(editData.id, common as AddIncomeInput);
+        } else {
+          await addIncome(common as AddIncomeInput);
+        }
       }
+
+      message.success(editData ? "修改成功" : "添加成功");
       triggerRefresh();
       onClose();
     } catch (err) {
-      // Form validation errors are handled by antd internally
       if (err && typeof err === "object" && "errorFields" in err) {
         return;
       }
@@ -69,9 +81,15 @@ export default function AddExpenseModal({ open, onClose, editData }: Props) {
     }
   };
 
+  const title = editData
+    ? (txType === "expense" ? "编辑支出" : "编辑收入")
+    : (txType === "expense" ? "添加支出" : "添加收入");
+
+  const amountColor = txType === "income" ? "#52c41a" : undefined;
+
   return (
     <Modal
-      title={editData ? "编辑支出" : "添加支出"}
+      title={title}
       open={open}
       onOk={handleOk}
       onCancel={onClose}
@@ -83,6 +101,17 @@ export default function AddExpenseModal({ open, onClose, editData }: Props) {
         layout="vertical"
         initialValues={{ date: dayjs(today()) }}
       >
+        <Form.Item label="类型">
+          <Segmented
+            block
+            value={txType}
+            onChange={(val) => setTxType(val as TransactionType)}
+            options={[
+              { value: "expense", label: "支出" },
+              { value: "income", label: "收入" },
+            ]}
+          />
+        </Form.Item>
         <Form.Item
           name="amount"
           label="金额"
@@ -104,7 +133,7 @@ export default function AddExpenseModal({ open, onClose, editData }: Props) {
           label="分类"
           rules={[{ required: true, message: "请选择分类" }]}
         >
-          <CategoryPicker />
+          <CategoryPicker type={txType} />
         </Form.Item>
         <Form.Item
           name="date"
