@@ -1,21 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
-  Select, Button, Spin, Empty, List, Popconfirm, message, Space, Typography,
+  Select, Button, Spin, Empty, List, Popconfirm, message, Space, Typography, Segmented,
 } from "antd";
 import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import { useAppStore } from "@/stores/appStore";
 import { getExpensesByDateRange, deleteExpense } from "@/db/expenses";
+import { getIncomesByDateRange, deleteIncome } from "@/db/incomes";
 import { getAllCategories } from "@/db/categories";
+import { getAllIncomeCategories } from "@/db/incomeCategories";
 import { getMonthRange, formatMoney, formatDate } from "@/lib/format";
 import TransactionModal from "@/components/TransactionModal";
-import type { ExpenseWithCategory, CategoryWithChildren } from "@/types";
+import type {
+  ExpenseWithCategory, IncomeWithCategory,
+  CategoryWithChildren, TransactionItem, TransactionType,
+} from "@/types";
+
+type FilterType = "all" | "expense" | "income";
 
 export default function BillList() {
   const { currentYear, currentMonth, refreshKey, triggerRefresh } = useAppStore();
-  const [expenses, setExpenses] = useState<ExpenseWithCategory[]>([]);
+  const [transactions, setTransactions] = useState<TransactionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filterType, setFilterType] = useState<FilterType>("all");
   const [categoryFilter, setCategoryFilter] = useState<number | undefined>(undefined);
-  const [categories, setCategories] = useState<CategoryWithChildren[]>([]);
+  const [expenseCategories, setExpenseCategories] = useState<CategoryWithChildren[]>([]);
+  const [incomeCategories, setIncomeCategories] = useState<CategoryWithChildren[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editData, setEditData] = useState<{
     id: number;
@@ -24,23 +33,55 @@ export default function BillList() {
     note: string;
     date: string;
   } | undefined>(undefined);
+  const [editType, setEditType] = useState<TransactionType>("expense");
 
-  // Load categories for filter dropdown
+  // Load categories for filter dropdowns
   useEffect(() => {
-    getAllCategories().then(setCategories);
+    getAllCategories().then(setExpenseCategories);
+    getAllIncomeCategories().then(setIncomeCategories);
   }, []);
 
-  // Load expenses
+  // Load all transactions
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       setLoading(true);
       try {
         const range = getMonthRange(currentYear, currentMonth);
-        const data = await getExpensesByDateRange(range, categoryFilter);
-        if (!cancelled) setExpenses(data);
+
+        const [expenses, incomes] = await Promise.all([
+          getExpensesByDateRange(range, categoryFilter),
+          getIncomesByDateRange(range, categoryFilter),
+        ]);
+
+        // Merge into TransactionItem[]
+        const expenseItems: TransactionItem[] = expenses.map((e) => ({
+          ...e,
+          type: "expense" as const,
+        }));
+        const incomeItems: TransactionItem[] = incomes.map((i) => ({
+          id: i.id,
+          type: "income" as const,
+          amount: i.amount,
+          category_id: i.category_id,
+          category_name: i.category_name,
+          category_icon: i.category_icon,
+          parent_category_name: i.parent_category_name,
+          note: i.note,
+          date: i.date,
+          created_at: i.created_at,
+          updated_at: i.updated_at,
+        }));
+
+        const all = [...expenseItems, ...incomeItems].sort((a, b) => {
+          const dateCmp = b.date.localeCompare(a.date);
+          if (dateCmp !== 0) return dateCmp;
+          return b.id - a.id;
+        });
+
+        if (!cancelled) setTransactions(all);
       } catch (err) {
-        console.error("Failed to load expenses:", err);
+        console.error("Failed to load transactions:", err);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -49,29 +90,39 @@ export default function BillList() {
     return () => { cancelled = true; };
   }, [currentYear, currentMonth, refreshKey, categoryFilter]);
 
-  // Group expenses by date
-  const grouped = expenses.reduce<Record<string, ExpenseWithCategory[]>>((acc, expense) => {
-    if (!acc[expense.date]) acc[expense.date] = [];
-    acc[expense.date].push(expense);
+  // Filter by type
+  const filtered = transactions.filter(
+    (t) => filterType === "all" || t.type === filterType
+  );
+
+  // Group by date
+  const grouped = filtered.reduce<Record<string, TransactionItem[]>>((acc, item) => {
+    if (!acc[item.date]) acc[item.date] = [];
+    acc[item.date].push(item);
     return acc;
   }, {});
 
   const dates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
 
-  const handleEdit = (expense: ExpenseWithCategory) => {
+  const handleEdit = (item: TransactionItem) => {
+    setEditType(item.type);
     setEditData({
-      id: expense.id,
-      amount: expense.amount,
-      category_id: expense.category_id,
-      note: expense.note,
-      date: expense.date,
+      id: item.id,
+      amount: item.amount,
+      category_id: item.category_id,
+      note: item.note,
+      date: item.date,
     });
     setModalOpen(true);
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (item: TransactionItem) => {
     try {
-      await deleteExpense(id);
+      if (item.type === "expense") {
+        await deleteExpense(item.id);
+      } else {
+        await deleteIncome(item.id);
+      }
       message.success("删除成功");
       triggerRefresh();
     } catch (err) {
@@ -84,19 +135,39 @@ export default function BillList() {
     setEditData(undefined);
   };
 
-  const noData = !loading && expenses.length === 0;
+  // Build filter category options based on current type filter
+  const filterCategoryOptions =
+    filterType === "income"
+      ? incomeCategories
+      : filterType === "expense"
+        ? expenseCategories
+        : [...expenseCategories, ...incomeCategories];
+
+  const noData = !loading && filtered.length === 0;
 
   return (
     <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      {/* Category filter */}
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      {/* Filters */}
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <Segmented
+          value={filterType}
+          onChange={(val) => {
+            setFilterType(val as FilterType);
+            setCategoryFilter(undefined);
+          }}
+          options={[
+            { value: "all", label: "全部" },
+            { value: "expense", label: "支出" },
+            { value: "income", label: "收入" },
+          ]}
+        />
         <Select
           allowClear
           placeholder="按分类筛选"
           style={{ width: 200 }}
           value={categoryFilter}
           onChange={(val) => setCategoryFilter(val ?? undefined)}
-          options={categories.map((cat) => ({
+          options={filterCategoryOptions.map((cat) => ({
             value: cat.id,
             label: `${cat.icon} ${cat.name}`,
           }))}
@@ -133,7 +204,7 @@ export default function BillList() {
                       <Popconfirm
                         key="delete"
                         title="确定删除该账单？"
-                        onConfirm={() => handleDelete(item.id)}
+                        onConfirm={() => handleDelete(item)}
                       >
                         <Button
                           type="link"
@@ -162,7 +233,14 @@ export default function BillList() {
                         )
                       }
                     />
-                    <div style={{ fontWeight: "bold", fontSize: 16 }}>
+                    <div
+                      style={{
+                        fontWeight: "bold",
+                        fontSize: 16,
+                        color: item.type === "income" ? "#52c41a" : "#ff4d4f",
+                      }}
+                    >
+                      {item.type === "income" ? "+" : "-"}
                       {formatMoney(item.amount)}
                     </div>
                   </List.Item>
@@ -177,7 +255,7 @@ export default function BillList() {
         open={modalOpen}
         onClose={handleModalClose}
         editData={editData}
-        defaultType="expense"
+        defaultType={editType}
       />
     </Space>
   );
