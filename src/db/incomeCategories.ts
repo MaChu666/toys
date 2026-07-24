@@ -107,14 +107,14 @@ export async function deleteIncomeCategory(id: number): Promise<void> {
   const allIds = [id, ...childIds];
 
   const placeholders = allIds.map((_, i) => `$${i + 1}`).join(", ");
-  const expenseCheck = await db.select<{ count: number }[]>(
+  const incomeCheck = await db.select<{ count: number }[]>(
     `SELECT COUNT(*) as count FROM incomes WHERE category_id IN (${placeholders})`,
     allIds
   );
 
-  if (expenseCheck[0].count > 0) {
+  if (incomeCheck[0].count > 0) {
     throw new Error(
-      `Cannot delete category: ${expenseCheck[0].count} income record(s) still reference this category or its children`
+      `Cannot delete category: ${incomeCheck[0].count} income record(s) still reference this category or its children`
     );
   }
 
