@@ -1,0 +1,248 @@
+diff --git a/src/components/AddExpenseModal.tsx b/src/components/AddExpenseModal.tsx
+new file mode 100644
+index 0000000..76d19aa
+--- /dev/null
++++ b/src/components/AddExpenseModal.tsx
+@@ -0,0 +1,122 @@
++import { useEffect, useState } from "react";
++import { Modal, Form, InputNumber, DatePicker, Input, message } from "antd";
++import dayjs from "dayjs";
++import CategoryPicker from "./CategoryPicker";
++import { addExpense, updateExpense } from "@/db/expenses";
++import { useAppStore } from "@/stores/appStore";
++import { today } from "@/lib/format";
++import type { AddExpenseInput } from "@/types";
++
++interface Props {
++  open: boolean;
++  onClose: () => void;
++  editData?: {
++    id: number;
++    amount: number;
++    category_id: number;
++    note: string;
++    date: string;
++  };
++}
++
++export default function AddExpenseModal({ open, onClose, editData }: Props) {
++  const [form] = Form.useForm();
++  const [loading, setLoading] = useState(false);
++  const triggerRefresh = useAppStore((s) => s.triggerRefresh);
++
++  useEffect(() => {
++    if (open) {
++      if (editData) {
++        form.setFieldsValue({
++          amount: editData.amount,
++          category_id: editData.category_id,
++          date: dayjs(editData.date),
++          note: editData.note,
++        });
++      } else {
++        form.resetFields();
++      }
++    }
++  }, [open, editData, form]);
++
++  const handleOk = async () => {
++    try {
++      const values = await form.validateFields();
++      setLoading(true);
++      const input: AddExpenseInput = {
++        amount: values.amount,
++        category_id: values.category_id,
++        date: values.date.format("YYYY-MM-DD"),
++        note: values.note ?? "",
++      };
++      if (editData) {
++        await updateExpense(editData.id, input);
++        message.success("修改成功");
++      } else {
++        await addExpense(input);
++        message.success("添加成功");
++      }
++      triggerRefresh();
++      onClose();
++    } catch (err) {
++      // Form validation errors are handled by antd internally
++      if (err && typeof err === "object" && "errorFields" in err) {
++        return;
++      }
++      message.error("操作失败");
++    } finally {
++      setLoading(false);
++    }
++  };
++
++  return (
++    <Modal
++      title={editData ? "编辑支出" : "添加支出"}
++      open={open}
++      onOk={handleOk}
++      onCancel={onClose}
++      confirmLoading={loading}
++      destroyOnClose
++    >
++      <Form
++        form={form}
++        layout="vertical"
++        initialValues={{ date: dayjs(today()) }}
++      >
++        <Form.Item
++          name="amount"
++          label="金额"
++          rules={[
++            { required: true, message: "请输入金额" },
++            { type: "number", min: 0.01, message: "金额必须大于0" },
++          ]}
++        >
++          <InputNumber
++            prefix="¥"
++            precision={2}
++            min={0.01}
++            style={{ width: "100%" }}
++            placeholder="0.00"
++          />
++        </Form.Item>
++        <Form.Item
++          name="category_id"
++          label="分类"
++          rules={[{ required: true, message: "请选择分类" }]}
++        >
++          <CategoryPicker />
++        </Form.Item>
++        <Form.Item
++          name="date"
++          label="日期"
++          rules={[{ required: true, message: "请选择日期" }]}
++        >
++          <DatePicker style={{ width: "100%" }} />
++        </Form.Item>
++        <Form.Item name="note" label="备注">
++          <Input.TextArea rows={2} placeholder="可选" />
++        </Form.Item>
++      </Form>
++    </Modal>
++  );
++}
+diff --git a/src/components/CategoryPicker.tsx b/src/components/CategoryPicker.tsx
+new file mode 100644
+index 0000000..032cec4
+--- /dev/null
++++ b/src/components/CategoryPicker.tsx
+@@ -0,0 +1,77 @@
++import { useEffect, useState } from "react";
++import { Select } from "antd";
++import { getAllCategories } from "@/db/categories";
++import type { CategoryWithChildren } from "@/types";
++
++interface Props {
++  value?: number;
++  onChange?: (categoryId: number) => void;
++}
++
++export default function CategoryPicker({ value, onChange }: Props) {
++  const [categories, setCategories] = useState<CategoryWithChildren[]>([]);
++  const [parentId, setParentId] = useState<number | null>(null);
++
++  useEffect(() => {
++    getAllCategories().then(setCategories);
++  }, []);
++
++  // Derive parent ID from the current value when categories or value changes
++  useEffect(() => {
++    if (value === undefined || value === null) {
++      setParentId(null);
++      return;
++    }
++    for (const parent of categories) {
++      if (parent.id === value) {
++        setParentId(parent.id);
++        return;
++      }
++      for (const child of parent.children) {
++        if (child.id === value) {
++          setParentId(parent.id);
++          return;
++        }
++      }
++    }
++    setParentId(null);
++  }, [value, categories]);
++
++  const handleParentChange = (newParentId: number) => {
++    setParentId(newParentId);
++    const parent = categories.find((c) => c.id === newParentId);
++    if (parent && parent.children.length > 0) {
++      onChange?.(parent.children[0].id);
++    }
++  };
++
++  const selectedParent = categories.find((c) => c.id === parentId);
++  const hasChildren = selectedParent && selectedParent.children.length > 0;
++
++  return (
++    <div style={{ display: "flex", gap: 8 }}>
++      <Select
++        placeholder="选择分类"
++        value={parentId}
++        onChange={handleParentChange}
++        style={{ flex: 1 }}
++        options={categories.map((cat) => ({
++          value: cat.id,
++          label: `${cat.icon} ${cat.name}`,
++        }))}
++      />
++      {hasChildren && (
++        <Select
++          placeholder="选择子分类"
++          value={value ?? undefined}
++          onChange={onChange}
++          style={{ flex: 1 }}
++          options={selectedParent!.children.map((child) => ({
++            value: child.id,
++            label: child.name,
++          }))}
++        />
++      )}
++    </div>
++  );
++}
+diff --git a/src/lib/format.ts b/src/lib/format.ts
+new file mode 100644
+index 0000000..58c8272
+--- /dev/null
++++ b/src/lib/format.ts
+@@ -0,0 +1,31 @@
++/** Format amount as CNY, e.g. 12.5 → "¥12.50" */
++export function formatMoney(amount: number): string {
++  return `¥${amount.toFixed(2)}`;
++}
++
++/** Format date "2026-07-24" → "7月24日" */
++export function formatDate(dateStr: string): string {
++  const [, month, day] = dateStr.split("-");
++  return `${parseInt(month)}月${parseInt(day)}日`;
++}
++
++/** Get current date as YYYY-MM-DD */
++export function today(): string {
++  const d = new Date();
++  const y = d.getFullYear();
++  const m = String(d.getMonth() + 1).padStart(2, "0");
++  const day = String(d.getDate()).padStart(2, "0");
++  return `${y}-${m}-${day}`;
++}
++
++/** Get month range: first day to first day of next month */
++export function getMonthRange(
++  year: number,
++  month: number
++): { start: string; end: string } {
++  const start = `${year}-${String(month).padStart(2, "0")}-01`;
++  const nextMonth = month === 12 ? 1 : month + 1;
++  const nextYear = month === 12 ? year + 1 : year;
++  const end = `${nextYear}-${String(nextMonth).padStart(2, "0")}-01`;
++  return { start, end };
++}

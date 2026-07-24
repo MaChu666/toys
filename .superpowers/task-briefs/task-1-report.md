@@ -30,3 +30,16 @@
    - Or build from a project path without Chinese characters
 3. **Node.js version is 18.12.1** - many newer packages require Node.js >=20. Consider upgrading Node.js for better compatibility
 4. **MinGW-w64 was installed via winget** - needed by the Rust GNU toolchain for `dlltool` and `windres`
+
+## Fix Round 1
+- npm run build: PASS
+- Commit: `84f62f0`
+- Changes made:
+  - Downgraded `antd` from ^6.5.2 to ^5.x and `@ant-design/icons` from ^6.3.2 to ^5.x
+  - Downgraded `react-router-dom` from ^7.18.1 to ^6.x
+  - Removed `tauri-plugin-log` and `log = "0.4"` from `src-tauri/Cargo.toml`
+  - Removed `tauri_plugin_log` registration and `log` import from `src-tauri/src/lib.rs`
+  - Changed `index.html` `<title>` from "Vite + React + TS" to "记账app"
+  - Simplified `src/App.tsx` to a minimal functional component placeholder
+  - Cleaned up `src/App.css` (empty) and `src/index.css` (minimal body/font styles)
+  - Deleted `src/assets/react.svg`
