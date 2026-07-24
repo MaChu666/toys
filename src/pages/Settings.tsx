@@ -6,6 +6,10 @@ import {
 import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { useAppStore } from "@/stores/appStore";
 import { getAllCategories, addCategory, updateCategory, deleteCategory } from "@/db/categories";
+import {
+  getAllIncomeCategories, addIncomeCategory,
+  updateIncomeCategory, deleteIncomeCategory,
+} from "@/db/incomeCategories";
 import { getDb } from "@/db";
 import type { CategoryWithChildren, Category, AddCategoryInput } from "@/types";
 
@@ -13,28 +17,25 @@ interface ChildWithParentName extends Category {
   parentName: string;
 }
 
-interface CsvRow {
-  date: string;
-  amount: number;
-  parent_name: string;
-  child_name: string;
-  note: string;
-  created_at: string;
-}
-
 export default function Settings() {
   const triggerRefresh = useAppStore((s) => s.triggerRefresh);
-  const [categories, setCategories] = useState<CategoryWithChildren[]>([]);
+  const [expenseCategories, setExpenseCategories] = useState<CategoryWithChildren[]>([]);
+  const [incomeCategories, setIncomeCategories] = useState<CategoryWithChildren[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [categoryType, setCategoryType] = useState<"expense" | "income">("expense");
   const [tabKey, setTabKey] = useState("parent");
   const [form] = Form.useForm();
   const [exportLoading, setExportLoading] = useState(false);
 
   const fetchCategories = useCallback(async () => {
     try {
-      const data = await getAllCategories();
-      setCategories(data);
+      const [expense, income] = await Promise.all([
+        getAllCategories(),
+        getAllIncomeCategories(),
+      ]);
+      setExpenseCategories(expense);
+      setIncomeCategories(income);
     } catch (err) {
       console.error("Failed to load categories:", err);
       message.error("加载分类失败");
@@ -45,9 +46,11 @@ export default function Settings() {
     fetchCategories();
   }, [fetchCategories]);
 
-  // Flatten all child categories with their parent name for the 二级分类 tab
-  const allChildren: ChildWithParentName[] = categories.flatMap((parent) =>
-    parent.children.map((child) => ({ ...child, parentName: parent.name }))
+  const activeCategories = categoryType === "income" ? incomeCategories : expenseCategories;
+
+  // Flatten children for the child tab
+  const allChildren: ChildWithParentName[] = activeCategories.flatMap(
+    (parent) => parent.children.map((child) => ({ ...child, parentName: parent.name }))
   );
 
   const handleAdd = () => {
@@ -68,7 +71,11 @@ export default function Settings() {
 
   const handleDelete = async (id: number) => {
     try {
-      await deleteCategory(id);
+      if (categoryType === "income") {
+        await deleteIncomeCategory(id);
+      } else {
+        await deleteCategory(id);
+      }
       message.success("删除成功");
       fetchCategories();
       triggerRefresh();
@@ -86,17 +93,24 @@ export default function Settings() {
         icon: values.icon || undefined,
       };
       if (editingCategory) {
-        await updateCategory(editingCategory.id, input);
+        if (categoryType === "income") {
+          await updateIncomeCategory(editingCategory.id, input);
+        } else {
+          await updateCategory(editingCategory.id, input);
+        }
         message.success("修改成功");
       } else {
-        await addCategory(input);
+        if (categoryType === "income") {
+          await addIncomeCategory(input);
+        } else {
+          await addCategory(input);
+        }
         message.success("添加成功");
       }
       setModalOpen(false);
       fetchCategories();
       triggerRefresh();
     } catch (err) {
-      // Form validation errors are handled by antd internally
       if (err && typeof err === "object" && "errorFields" in err) {
         return;
       }
@@ -108,23 +122,43 @@ export default function Settings() {
     setExportLoading(true);
     try {
       const db = await getDb();
-      const rows = await db.select<CsvRow[]>(
+      const expenseRows = await db.select<{
+        date: string; amount: number; parent_name: string;
+        child_name: string; note: string; created_at: string;
+      }[]>(
         `SELECT e.date, e.amount,
                 CASE WHEN p.name IS NOT NULL THEN p.name ELSE c.name END as parent_name,
                 CASE WHEN p.name IS NOT NULL THEN c.name ELSE '' END as child_name,
-                e.note, e.created_at
+                e.note, e.created_at, '支出' as type
          FROM expenses e
          JOIN categories c ON e.category_id = c.id
          LEFT JOIN categories p ON c.parent_id = p.id
          ORDER BY e.date DESC, e.id DESC`
       );
 
-      const headers = ["日期", "金额", "大类", "小类", "备注", "创建时间"];
-      const csvRows = rows.map((row) =>
-        [row.date, row.amount, row.parent_name, row.child_name, row.note, row.created_at]
+      const incomeRows = await db.select<{
+        date: string; amount: number; parent_name: string;
+        child_name: string; note: string; created_at: string;
+      }[]>(
+        `SELECT e.date, e.amount,
+                CASE WHEN p.name IS NOT NULL THEN p.name ELSE c.name END as parent_name,
+                CASE WHEN p.name IS NOT NULL THEN c.name ELSE '' END as child_name,
+                e.note, e.created_at, '收入' as type
+         FROM incomes e
+         JOIN income_categories c ON e.category_id = c.id
+         LEFT JOIN income_categories p ON c.parent_id = p.id
+         ORDER BY e.date DESC, e.id DESC`
+      );
+
+      const allRows = [...expenseRows, ...incomeRows].sort((a, b) =>
+        b.date.localeCompare(a.date) || b.created_at.localeCompare(b.created_at)
+      );
+
+      const headers = ["日期", "类型", "金额", "大类", "小类", "备注", "创建时间"];
+      const csvRows = allRows.map((row) =>
+        [row.date, (row as any).type, row.amount, row.parent_name, row.child_name, row.note, row.created_at]
           .map((cell) => {
             const str = String(cell);
-            // Escape quotes and wrap in quotes if contains comma, quote, or newline
             if (str.includes(",") || str.includes('"') || str.includes("\n")) {
               return `"${str.replace(/"/g, '""')}"`;
             }
@@ -239,7 +273,7 @@ export default function Settings() {
       label: "一级分类",
       children: (
         <Table
-          dataSource={categories}
+          dataSource={activeCategories}
           columns={parentColumns}
           rowKey="id"
           pagination={false}
@@ -266,7 +300,21 @@ export default function Settings() {
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
       {/* Category Management Card */}
       <Card
-        title="分类管理"
+        title={
+          <Space>
+            <span>分类管理</span>
+            <Tabs
+              size="small"
+              activeKey={categoryType}
+              onChange={(key) => setCategoryType(key as "expense" | "income")}
+              items={[
+                { key: "expense", label: "支出分类" },
+                { key: "income", label: "收入分类" },
+              ]}
+              style={{ marginBottom: 0 }}
+            />
+          </Space>
+        }
         extra={
           <Button type="primary" icon={<PlusOutlined />} onClick={handleAdd}>
             添加分类
@@ -286,7 +334,7 @@ export default function Settings() {
       {/* About Card */}
       <Card title="关于">
         <p><strong>记账app</strong> v1.0.0</p>
-        <p>一个简单易用的个人记账应用，支持分类管理、数据统计与导出功能。</p>
+        <p>一个简单易用的个人记账应用，支持收支分类管理、数据统计与导出功能。</p>
       </Card>
 
       {/* Add/Edit Category Modal */}
@@ -309,7 +357,7 @@ export default function Settings() {
             <Select
               allowClear
               placeholder="不选择则创建为一级分类"
-              options={categories.map((cat) => ({
+              options={activeCategories.map((cat) => ({
                 value: cat.id,
                 label: cat.name,
               }))}
