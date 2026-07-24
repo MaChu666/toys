@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls \"C:\\\\Users\\\\Under\\\\.claude\\\\skills\\\\subagent-driven-development\\\\scripts\\\\\" 2>/dev/null || echo \"---NO_SCRIPTS_DIR---\")",
+      "Read(//c/Users/Under/.claude/skills/subagent-driven-development/scripts\" 2>/dev/**)",
+      "Bash(pnpm --version)",
+      "Bash(rustc --version)",
+      "Bash(cargo --version)",
+      "Bash(npm --version)",
+      "Bash(npx --version)",
+      "Bash(corepack enable *)",
+      "Bash(npm install *)",
+      "Bash(node -e \"console.log\\(process.version\\)\")",
+      "Bash(where pnpm *)",
+      "Bash(npm list *)",
+      "Bash(corepack disable *)",
+      "Bash(D:\\\\nodejs\\\\pnpm --version)",
+      "Bash(\"C:/Users/Under/AppData/Roaming/npm/pnpm\" --version)",
+      "Bash(where rustc *)",
+      "Bash(where cargo *)",
+      "Read(//c/Users/Under/.cargo/**)",
+      "Bash(curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs)",
+      "Bash(sh -s -- -y)",
+      "Bash(npm add *)",
+      "Bash(npx tauri *)",
+      "Bash(npx vite *)",
+      "Bash(npx tsc *)",
+      "Bash(where dlltool *)",
+      "Bash(dpkg --version)"
+    ]
+  }
+}
