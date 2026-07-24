@@ -22,7 +22,7 @@ export default function BillList() {
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState<FilterType>("all");
-  const [categoryFilter, setCategoryFilter] = useState<number | undefined>(undefined);
+  const [categoryFilter, setCategoryFilter] = useState<{ id: number; type: 'expense' | 'income' } | undefined>(undefined);
   const [expenseCategories, setExpenseCategories] = useState<CategoryWithChildren[]>([]);
   const [incomeCategories, setIncomeCategories] = useState<CategoryWithChildren[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -50,8 +50,8 @@ export default function BillList() {
         const range = getMonthRange(currentYear, currentMonth);
 
         const [expenses, incomes] = await Promise.all([
-          getExpensesByDateRange(range, categoryFilter),
-          getIncomesByDateRange(range, categoryFilter),
+          getExpensesByDateRange(range, categoryFilter?.type === 'expense' ? categoryFilter.id : undefined),
+          getIncomesByDateRange(range, categoryFilter?.type === 'income' ? categoryFilter.id : undefined),
         ]);
 
         // Merge into TransactionItem[]
@@ -136,12 +136,25 @@ export default function BillList() {
   };
 
   // Build filter category options based on current type filter
-  const filterCategoryOptions =
-    filterType === "income"
-      ? incomeCategories
-      : filterType === "expense"
-        ? expenseCategories
-        : [...expenseCategories, ...incomeCategories];
+  const filterCategoryOptions: { label: string; options: { value: string; label: string }[] }[] = [];
+  if (filterType !== "income") {
+    filterCategoryOptions.push({
+      label: "支出",
+      options: expenseCategories.map((cat) => ({
+        value: `expense:${cat.id}`,
+        label: `${cat.icon} ${cat.name}`,
+      })),
+    });
+  }
+  if (filterType !== "expense") {
+    filterCategoryOptions.push({
+      label: "收入",
+      options: incomeCategories.map((cat) => ({
+        value: `income:${cat.id}`,
+        label: `${cat.icon} ${cat.name}`,
+      })),
+    });
+  }
 
   const noData = !loading && filtered.length === 0;
 
@@ -165,12 +178,16 @@ export default function BillList() {
           allowClear
           placeholder="按分类筛选"
           style={{ width: 200 }}
-          value={categoryFilter}
-          onChange={(val) => setCategoryFilter(val ?? undefined)}
-          options={filterCategoryOptions.map((cat) => ({
-            value: cat.id,
-            label: `${cat.icon} ${cat.name}`,
-          }))}
+          value={categoryFilter ? `${categoryFilter.type}:${categoryFilter.id}` : undefined}
+          onChange={(val) => {
+            if (!val) {
+              setCategoryFilter(undefined);
+            } else {
+              const [type, idStr] = val.split(':');
+              setCategoryFilter({ id: Number(idStr), type: type as 'expense' | 'income' });
+            }
+          }}
+          options={filterCategoryOptions}
         />
         {categoryFilter !== undefined && (
           <Button size="small" onClick={() => setCategoryFilter(undefined)}>

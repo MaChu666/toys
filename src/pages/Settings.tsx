@@ -151,7 +151,7 @@ export default function Settings() {
       );
 
       const allRows = [...expenseRows, ...incomeRows].sort((a, b) =>
-        b.date.localeCompare(a.date) || b.created_at.localeCompare(b.created_at)
+        b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at)
       );
 
       const headers = ["日期", "类型", "金额", "大类", "小类", "备注", "创建时间"];

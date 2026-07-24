@@ -1,5 +1,5 @@
 import {
-  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend,
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   BarChart, Bar,
 } from "recharts";
@@ -107,16 +107,14 @@ export function DualTrendLineChart({ expenseData, incomeData }: DualTrendLineCha
         />
         <YAxis />
         <Tooltip
-          formatter={(value: unknown, name: string) => [
-            formatMoney(Number(value)),
-            name === "expense" ? "支出" : "收入",
-          ]}
+          formatter={(value: unknown) => [formatMoney(Number(value))]}
           labelFormatter={(label) => String(label).slice(5)}
         />
+        <Legend />
         <Line
           type="monotone"
           dataKey="expense"
-          name="expense"
+          name="支出"
           stroke="#ff4d4f"
           strokeWidth={2}
           dot={{ r: 3 }}
@@ -125,7 +123,7 @@ export function DualTrendLineChart({ expenseData, incomeData }: DualTrendLineCha
         <Line
           type="monotone"
           dataKey="income"
-          name="income"
+          name="收入"
           stroke="#52c41a"
           strokeWidth={2}
           dot={{ r: 3 }}

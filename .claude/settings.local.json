@@ -26,7 +26,10 @@
       "Bash(npx vite *)",
       "Bash(npx tsc *)",
       "Bash(where dlltool *)",
-      "Bash(dpkg --version)"
+      "Bash(dpkg --version)",
+      "Bash(bash \"C:/Users/Under/.claude/skills/subagent-driven-development/scripts/review-package\" d32acf2 2581ba7)",
+      "Bash(bash \"C:/Users/Under/.claude/skills/subagent-driven-development/scripts/review-package\" 2581ba7 43496d8)",
+      "Bash(bash \"C:/Users/Under/.claude/skills/subagent-driven-development/scripts/review-package\" 43496d8 8e75e73)"
     ]
   }
 }

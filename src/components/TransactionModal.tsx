@@ -102,6 +102,7 @@ export default function TransactionModal({ open, onClose, editData, defaultType 
         <Form.Item label="类型">
           <Segmented
             block
+            disabled={!!editData}
             value={txType}
             onChange={(val) => setTxType(val as TransactionType)}
             options={[
