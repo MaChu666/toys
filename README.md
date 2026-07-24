@@ -28,21 +28,32 @@
 ## 快速开始
 
 ```bash
-# 前端开发模式（浏览器预览）
-npm run dev
+# 安装依赖
+npm install
 
-# 完整桌面应用开发模式
+# 🚀 启动桌面应用（推荐）
 npm run tauri:dev
-
-# 生产构建
-npm run tauri:build
 ```
 
-### 注意事项
+> ⚠️ **不要使用 `npm run dev`** — 这个命令只会启动前端 Vite 服务，但记账app 依赖 Tauri 后端提供的 SQLite 数据库，在浏览器中无法正常运行。请使用 `npm run tauri:dev` 启动桌面应用。
 
-- 如果项目路径包含中文，完整 Tauri 构建（`npm run tauri:build`）可能因 MinGW 工具链限制失败
-- 前端开发模式（`npm run dev`）不受路径影响
-- 建议将项目放在纯英文路径下以进行完整构建
+### 关于中文路径
+
+如果项目路径**包含中文字符**（如本项目在 `d:\记账app`），Windows 上的 Rust MinGW 工具链可能无法编译。解决方法：
+
+**方法一：移动项目到纯英文路径（推荐）**
+```bash
+cd d:/
+mv d:/记账app d:/jizhang-app
+cd d:/jizhang-app
+npm run tauri:dev
+```
+
+**方法二：切换到 MSVC Rust 工具链**
+```bash
+rustup default stable-msvc
+npm run tauri:dev
+```
 
 ## 项目结构
 
