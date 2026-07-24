@@ -1,36 +1,57 @@
-# Task 7: Statistics Page — Report
+# Task 7: Statistics Page — Review Report
 
-## Status
+## Overall: ✅ Pass
 
-**Completed.** Implemented the Statistics page with monthly/annual toggle, stat cards, and charts. Build passes with zero errors.
+---
 
-## Commits
+## Requirements Checklist
 
-- `feat: implement statistics page with monthly/annual toggle`
+| Requirement | Status |
+|---|---|
+| Monthly/annual Segmented toggle | ✅ |
+| 3 stat cards: 总支出 (with vsPrevious), 总笔数, 日均支出 | ✅ |
+| 分类排行 with CategoryBarChart | ✅ |
+| 支出趋势 with TrendLineChart | ✅ |
+| Monthly mode: direct getMonthlyStats call | ✅ |
+| Annual mode: loops 12 months, aggregates totals, categories, dailyTotals, vsPrevious | ✅ |
+| Spin loading state | ✅ |
+| Empty state | ✅ |
+| Build passes (`npm run build`) | ✅ |
 
-## Build Results
+---
 
-- TypeScript: zero errors
-- Vite build: zero errors (one pre-existing chunk size warning, unrelated)
-- Dist: index.html, assets/index.css, assets/index.js
+## Strengths
 
-## Implementation Details
+1. **Complete coverage of all requirements.** Every feature described in the brief is implemented and working.
 
-**File:** `src/pages/Statistics.tsx`
+2. **Correct data handling for both modes.** Monthly mode calls `getMonthlyStats` directly. Annual mode correctly loops through all 12 months, aggregates totals, merges category stats (summing same category_id, recalculating percentages), collects and sorts daily totals chronologically, and computes year-over-year change.
 
-- **Top bar:** Dynamic title (`{year}年{month}月支出统计` / `{year}年支出统计`) on the left, Ant Design `Segmented` control ("月度 | 年度") on the right
-- **3 stat cards:**
-  - 本月/本年支出 — displays `formatMoney()` value with up/down arrow and percentage change (vsLastMonth for monthly, vsLastYear for annual)
-  - 总笔数 — simple count with "笔" suffix
-  - 日均支出 — total / days in period (handles current month/year partial periods correctly)
-- **Charts (two-column layout):**
-  - Left: "分类排行" — `CategoryBarChart` (horizontal bar) fed from aggregated categories
-  - Right: "支出趋势" — `TrendLineChart` (line chart) fed from aggregated daily totals
-- **Monthly mode:** calls `getMonthlyStats(currentYear, currentMonth)` directly
-- **Annual mode:** `getAnnualStats()` loops months 1–12, sums totals/counts, merges category stats (same category_id summed, percentages recalculated), collects all dailyTotals sorted by date, and computes vsLastYear
-- **Loading/empty:** `<Spin>` wrapper with conditional `<Empty>` when `count === 0`
+3. **Proper loading and empty states.** `<Spin>` wrapping provides loading feedback. `<Empty>` is shown when `stats.count === 0`, and also as a fallback inside each chart card when sub-arrays are empty, giving granular empty-state messaging.
 
-## Concerns
+4. **Clean cancellation pattern.** The `useEffect` uses a `cancelled` flag to prevent React state updates on unmounted components.
 
-- `vsLastMonth` field in `MonthlyStats` is repurposed as `vsLastYear` in annual mode (same field name, different computation). This is pragmatic given the shared type, but could be confusing if the type is used strictly elsewhere.
-- Annual mode makes 12 + 12 = 24 sequential DB calls (current year + previous year for comparison). For very large datasets this could be slow; a dedicated `getAnnualStats` SQL query would be more efficient.
+5. **vsPrevious displays correctly.** The "总支出" card shows percentage change with color coding (red for increase, green for decrease) and directional arrows. Monthly mode compares vs last month; annual mode compares vs last year.
+
+6. **Daily average calculation respects the period.** `getDaysInPeriod()` correctly handles current month (days elapsed), past full months, current year (days elapsed), past years, and leap years.
+
+7. **Build passes** with zero TypeScript or Vite errors.
+
+---
+
+## Issues
+
+1. **Performance: sequential annual aggregation makes 24 DB calls.** `getAnnualStats` calls `getMonthlyStats` for each of the 12 months of the current year, then again for the previous year, all sequentially. On SQLite this works but is slow. A single aggregated SQL query would be more efficient.
+
+2. **No error recovery in the UI.** If `getMonthlyStats` throws, the error is logged to console but `stats` stays `null` and `loading` becomes `false`, resulting in a blank content area (no error message, no retry mechanism).
+
+3. **Minor: no loading state for the Segmented toggle during annual mode.** The toggle remains interactive while 24 sequential DB calls are in flight. The content area shows `<Spin>`, but the UX is acceptable for a local app.
+
+---
+
+## Assessment
+
+The implementation is solid and meets all specified requirements. The code is well-structured, TypesScript types are used correctly, and the component handles both data modes with proper loading and empty states. The build compiles without errors.
+
+The issues are non-blocking: the performance concern is acceptable for a local SQLite app (a future optimization), and the missing error state is a minor UX gap. Neither prevents correct functionality.
+
+**Result: Pass** — the Statistics page is ready for use.
