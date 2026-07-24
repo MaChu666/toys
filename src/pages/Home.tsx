@@ -12,14 +12,6 @@ import { CategoryPieChart, DualTrendLineChart } from "@/components/ExpenseCharts
 import TransactionModal from "@/components/TransactionModal";
 import type { MonthlyStats, TransactionType } from "@/types";
 
-function getDaysElapsed(year: number, month: number): number {
-  const now = new Date();
-  if (year === now.getFullYear() && month === now.getMonth() + 1) {
-    return now.getDate();
-  }
-  return new Date(year, month, 0).getDate();
-}
-
 export default function Home() {
   const { currentYear, currentMonth, setCurrentMonth, refreshKey } = useAppStore();
   const [expenseStats, setExpenseStats] = useState<MonthlyStats | null>(null);
@@ -54,8 +46,6 @@ export default function Home() {
   const handleMonthChange = useCallback((month: number) => {
     setCurrentMonth(currentYear, month);
   }, [currentYear, setCurrentMonth]);
-
-  const daysElapsed = getDaysElapsed(currentYear, currentMonth);
 
   const incomeTotal = incomeStats?.total ?? 0;
   const expenseTotal = expenseStats?.total ?? 0;

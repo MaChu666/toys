@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   Row, Col, Card, Statistic, Segmented, Spin, Empty, Space,
 } from "antd";
-import { ArrowUpOutlined, ArrowDownOutlined } from "@ant-design/icons";
 import { useAppStore } from "@/stores/appStore";
 import { getMonthlyStats } from "@/db/expenses";
 import { getMonthlyIncomeStats } from "@/db/incomes";

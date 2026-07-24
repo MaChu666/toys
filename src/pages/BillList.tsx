@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import {
   Select, Button, Spin, Empty, List, Popconfirm, message, Space, Typography, Segmented,
 } from "antd";
@@ -11,7 +11,6 @@ import { getAllIncomeCategories } from "@/db/incomeCategories";
 import { getMonthRange, formatMoney, formatDate } from "@/lib/format";
 import TransactionModal from "@/components/TransactionModal";
 import type {
-  ExpenseWithCategory, IncomeWithCategory,
   CategoryWithChildren, TransactionItem, TransactionType,
 } from "@/types";
 
