@@ -123,6 +123,7 @@ export default function BillList() {
                   <List.Item
                     actions={[
                       <Button
+                        key="edit"
                         type="link"
                         icon={<EditOutlined />}
                         onClick={() => handleEdit(item)}
@@ -130,6 +131,7 @@ export default function BillList() {
                         编辑
                       </Button>,
                       <Popconfirm
+                        key="delete"
                         title="确定删除该账单？"
                         onConfirm={() => handleDelete(item.id)}
                       >
