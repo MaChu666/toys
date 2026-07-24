@@ -15,6 +15,11 @@ interface TrendLineChartProps {
   data: DailyStats[];
 }
 
+interface DualTrendLineChartProps {
+  expenseData: DailyStats[];
+  incomeData: DailyStats[];
+}
+
 interface CategoryBarChartProps {
   data: CategoryStats[];
 }
@@ -66,6 +71,65 @@ export function TrendLineChart({ data }: TrendLineChartProps) {
           strokeWidth={2}
           dot={{ r: 4 }}
           activeDot={{ r: 6 }}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function DualTrendLineChart({ expenseData, incomeData }: DualTrendLineChartProps) {
+  // Merge expense and income data into a single array by date
+  const dateMap = new Map<string, { date: string; expense: number; income: number }>();
+
+  for (const d of expenseData) {
+    dateMap.set(d.date, { date: d.date, expense: d.total, income: 0 });
+  }
+  for (const d of incomeData) {
+    const existing = dateMap.get(d.date);
+    if (existing) {
+      existing.income = d.total;
+    } else {
+      dateMap.set(d.date, { date: d.date, expense: 0, income: d.total });
+    }
+  }
+
+  const mergedData = Array.from(dateMap.values()).sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
+
+  return (
+    <ResponsiveContainer width="100%" height={300}>
+      <LineChart data={mergedData}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis
+          dataKey="date"
+          tickFormatter={(val: string) => val.slice(5)}
+        />
+        <YAxis />
+        <Tooltip
+          formatter={(value: unknown, name: string) => [
+            formatMoney(Number(value)),
+            name === "expense" ? "支出" : "收入",
+          ]}
+          labelFormatter={(label) => String(label).slice(5)}
+        />
+        <Line
+          type="monotone"
+          dataKey="expense"
+          name="expense"
+          stroke="#ff4d4f"
+          strokeWidth={2}
+          dot={{ r: 3 }}
+          activeDot={{ r: 5 }}
+        />
+        <Line
+          type="monotone"
+          dataKey="income"
+          name="income"
+          stroke="#52c41a"
+          strokeWidth={2}
+          dot={{ r: 3 }}
+          activeDot={{ r: 5 }}
         />
       </LineChart>
     </ResponsiveContainer>
