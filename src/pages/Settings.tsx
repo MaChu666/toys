@@ -124,7 +124,7 @@ export default function Settings() {
       const db = await getDb();
       const expenseRows = await db.select<{
         date: string; amount: number; parent_name: string;
-        child_name: string; note: string; created_at: string;
+        child_name: string; note: string; created_at: string; type: string;
       }[]>(
         `SELECT e.date, e.amount,
                 CASE WHEN p.name IS NOT NULL THEN p.name ELSE c.name END as parent_name,
@@ -138,7 +138,7 @@ export default function Settings() {
 
       const incomeRows = await db.select<{
         date: string; amount: number; parent_name: string;
-        child_name: string; note: string; created_at: string;
+        child_name: string; note: string; created_at: string; type: string;
       }[]>(
         `SELECT e.date, e.amount,
                 CASE WHEN p.name IS NOT NULL THEN p.name ELSE c.name END as parent_name,
@@ -156,7 +156,7 @@ export default function Settings() {
 
       const headers = ["日期", "类型", "金额", "大类", "小类", "备注", "创建时间"];
       const csvRows = allRows.map((row) =>
-        [row.date, (row as any).type, row.amount, row.parent_name, row.child_name, row.note, row.created_at]
+        [row.date, row.type, row.amount, row.parent_name, row.child_name, row.note, row.created_at]
           .map((cell) => {
             const str = String(cell);
             if (str.includes(",") || str.includes('"') || str.includes("\n")) {
