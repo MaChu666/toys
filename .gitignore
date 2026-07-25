@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Superpowers development artifacts
+.superpowers/
+
 # Tauri
 src-tauri/target/
 src-tauri/.cargo/
